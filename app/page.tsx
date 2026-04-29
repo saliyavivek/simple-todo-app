@@ -1,7 +1,6 @@
 import prisma from "@/lib/prisma";
 import { createTodo } from "./actions/todo";
-import DeleteButton from "@/components/DeleteButton";
-import ToggleButton from "@/components/ToggleButton";
+import TodoItem from "@/components/TodoItem";
 
 export default async function Home() {
   const todos = await prisma.todo.findMany({
@@ -25,16 +24,7 @@ export default async function Home() {
 
       <ul className="space-y-2">
         {todos.map((todo) => (
-          <li
-            key={todo.id}
-            className={`border p-2 flex justify-between ${todo.completed ? "bg-gray-500" : ""}`}
-          >
-            {todo.title}
-            <div className="flex gap-2">
-              <ToggleButton id={todo.id} completed={todo.completed} />
-              <DeleteButton id={todo.id} />
-            </div>
-          </li>
+          <TodoItem key={todo.id} {...todo} />
         ))}
       </ul>
     </div>
