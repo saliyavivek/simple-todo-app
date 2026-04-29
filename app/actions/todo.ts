@@ -1,16 +1,22 @@
 "use server"
 
+import { getUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 
 export async function createTodo(formData: FormData) {
+    const user = await getUser();
+
+    if (!user) throw new Error("Unauthorized");
+
     const title = formData.get('title') as string;
 
     if (!title || title.trim() === "") return;
 
     await prisma.todo.create({
         data: {
-            title
+            title,
+            userId: user.id
         }
     })
 
@@ -21,9 +27,14 @@ export async function createTodo(formData: FormData) {
 }
 
 export async function deleteTodo(id: string) {
+    const user = await getUser();
+
+    if (!user) throw new Error("Unauthorized");
+
     await prisma.todo.delete({
         where: {
-            id
+            id,
+            userId: user?.id
         }
     })
 
@@ -31,8 +42,12 @@ export async function deleteTodo(id: string) {
 }
 
 export async function toggleTodo(id: string, completed: boolean) {
+    const user = await getUser();
+
+    if (!user) throw new Error("Unauthorized");
+
     await prisma.todo.update({
-        where: { id },
+        where: { id, userId: user.id },
         data: {
             completed: !completed,
         },

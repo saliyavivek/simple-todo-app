@@ -1,9 +1,18 @@
 import prisma from "@/lib/prisma";
 import { createTodo } from "./actions/todo";
 import TodoItem from "@/components/TodoItem";
+import { getUser } from "@/lib/auth";
+import { redirect } from "next/navigation";
 
 export default async function Home() {
+  const user = await getUser();
+
+  if (!user) redirect("/login");
+
   const todos = await prisma.todo.findMany({
+    where: {
+      userId: user.id,
+    },
     orderBy: {
       createdAt: "desc",
     },
