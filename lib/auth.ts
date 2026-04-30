@@ -104,4 +104,11 @@ export const AuthOptions = {
 
 export const getServerAuthSession = function () {
     return getServerSession(AuthOptions);
+    /*  why pass AuthOptions? because, when accessing session object:
+            1. in client component using useSession()
+                - we do get the id property we just added
+            2. in server component using getServerSession(authOptions)
+                - we do not get the id property
+                - to get the id property, pass auth options to getServerSession()
+    */
 }
