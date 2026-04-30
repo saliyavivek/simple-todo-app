@@ -1,20 +1,106 @@
-import { cookies } from "next/headers";
-import prisma from "./prisma";
+import prisma from "@/lib/prisma";
+import bcrypt from "bcryptjs";
+import { DefaultSession } from "next-auth";
+import { getServerSession } from "next-auth/next";
+import CredentialsProvider from "next-auth/providers/credentials"
 
-export async function getUser() {
-    const cookieStore = await cookies();
-    const sessionId = cookieStore.get("sessionId")?.value;
+/*
+    To add the user.id to our session, we need to implement the jwt and session callbacks in our AuthOptions.
 
-    if (!sessionId) return null;
+    NextAuth only passes a few default fields (like email and name) to the client by default. Since we are already returning the user object from authorize, we just need to "pass it down the chain."
 
-    const session = await prisma.session.findUnique({
-        where: { id: sessionId },
-        include: { user: { omit: { password: true } } }
-    });
+    authorize obj -> jwt token
+    jwt token -> session obj
 
-    if (!session) return null;
+    callbacks: {
+        // 1. Save the user id from the authorize object into the JWT token
+        async jwt({ token, user }) {
+            if (user) {
+                token.id = user.id;
+            }
+            return token;
+        },
 
-    if (session.expiresAt < new Date()) return null;
+        // 2. Expose the id from the token to the session object
+        async session({ session, token }) {
+            if (session.user) {
+                session.user.id = token.id;
+            }
+            return session;
+        }
+    },
+*/
 
-    return session.user;
+// To fix TypeScript errors when adding custom fields like id to the session, you need to use Module Augmentation.
+
+// we can also declare it inside next-auth.d.ts
+declare module "next-auth" {
+    interface Session {
+        user: {
+            id: string
+        } & DefaultSession["user"]
+    }
+
+    interface User {
+        id: string
+    }
+}
+
+declare module "next-auth/jwt" {
+    /** Returned by the `jwt` callback and `getToken`, when using JWT sessions */
+    interface JWT {
+        /** The user's database ID. */
+        id: string
+    }
+}
+
+export const AuthOptions = {
+    providers: [
+        CredentialsProvider({
+            name: 'Credentials',
+            credentials: {
+                email: { label: "Email", type: "text", placeholder: "jsmith" },
+                password: { label: "Password", type: "password" }
+            },
+            async authorize(credentials, req) {
+                if (!credentials?.email || !credentials?.password) return null;
+
+                const user = await prisma.user.findUnique({
+                    where: {
+                        email: credentials.email
+                    }
+                })
+
+                if (!user) throw new Error("user not found. please sign up.")
+
+                const compare = await bcrypt.compare(credentials.password, user.password);
+
+                if (!compare) throw new Error("invalid password.");
+
+                return user
+            }
+        })
+    ],
+    callbacks: {
+        // 1. Save the user id from the authorize object into the JWT token
+        async jwt({ token, user }) {
+            if (user) {
+                token.id = user.id;
+            }
+            return token;
+        },
+        // 2. Expose the id from the token to the session object
+        async session({ session, token }) {
+            if (session.user) {
+                session.user.id = token.id;
+            }
+            return session;
+        }
+
+    },
+    secret: process.env.NEXTAUTH_SECRET,
+}
+
+export const getServerAuthSession = function () {
+    return getServerSession(AuthOptions);
 }

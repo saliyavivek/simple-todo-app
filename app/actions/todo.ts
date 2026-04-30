@@ -1,13 +1,13 @@
 "use server"
 
-import { getUser } from "@/lib/auth";
+import { getServerAuthSession } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 
 export async function createTodo(formData: FormData) {
-    const user = await getUser();
+    const session = await getServerAuthSession();
 
-    if (!user) throw new Error("Unauthorized");
+    if (!session) throw new Error("Unauthorized");
 
     const title = formData.get('title') as string;
 
@@ -16,7 +16,7 @@ export async function createTodo(formData: FormData) {
     await prisma.todo.create({
         data: {
             title,
-            userId: user.id
+            userId: session.user.id,
         }
     })
 
@@ -27,14 +27,13 @@ export async function createTodo(formData: FormData) {
 }
 
 export async function deleteTodo(id: string) {
-    const user = await getUser();
-
-    if (!user) throw new Error("Unauthorized");
+    const session = await getServerAuthSession();
+    if (!session) throw new Error("Unauthorized");
 
     await prisma.todo.delete({
         where: {
             id,
-            userId: user?.id
+            userId: session.user.id,
         }
     })
 
@@ -42,12 +41,11 @@ export async function deleteTodo(id: string) {
 }
 
 export async function toggleTodo(id: string, completed: boolean) {
-    const user = await getUser();
-
-    if (!user) throw new Error("Unauthorized");
+    const session = await getServerAuthSession();
+    if (!session) throw new Error("Unauthorized");
 
     await prisma.todo.update({
-        where: { id, userId: user.id },
+        where: { id, userId: session.user.id, },
         data: {
             completed: !completed,
         },
