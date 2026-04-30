@@ -82,17 +82,18 @@ export const AuthOptions = {
         })
     ],
     callbacks: {
-        // 1. Save the user id from the authorize object into the JWT token
-        async jwt({ token, user }) {
-            if (user) {
-                token.id = user.id;
-            }
-            return token;
-        },
+        // // 1. Save the user id from the authorize object into the JWT token
+        // async jwt({ token, user }) {
+        //     if (user) {
+        //         token.id = user.id;
+        //     }
+        //     return token;
+        // },
+
         // 2. Expose the id from the token to the session object
         async session({ session, token }) {
             if (session.user) {
-                session.user.id = token.id;
+                session.user.id = token.sub;
             }
             return session;
         }
