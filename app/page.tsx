@@ -8,7 +8,7 @@ export default async function Home() {
   const session = await getServerAuthSession();
 
   // if (!session) redirect("/api/auth/signin");
-  if (!session) return;
+  if (!session) return <p>not authenticated</p>;
 
   const todos = await prisma.todo.findMany({
     where: {
