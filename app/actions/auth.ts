@@ -9,16 +9,29 @@ export async function signup(formData: FormData) {
     const email = formData.get("email") as string;
     const password = formData.get("password") as string;
 
-    const hashed = await bcrypt.hash(password, 10);
+    const hashedPassword = await bcrypt.hash(password, 10);
 
-    await prisma.user.create({
-        data: {
-            email,
-            password: hashed,
-        },
+    const existingUser = await prisma.user.findUnique({
+        where: { email }
     });
 
-    redirect("/login");
+    if (existingUser) {
+        await prisma.user.update({
+            where: { email },
+            data: {
+                password: hashedPassword
+            }
+        });
+    } else {
+        await prisma.user.create({
+            data: {
+                email,
+                password: hashedPassword
+            }
+        });
+    }
+
+    redirect("/api/auth/signin");
 }
 
 export async function login(formData: FormData) {

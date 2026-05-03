@@ -3,6 +3,8 @@ import { PrismaAdapter } from "@next-auth/prisma-adapter";
 import { AuthOptions, DefaultSession } from "next-auth";
 import { getServerSession } from "next-auth/next";
 import GoogleProvider from "next-auth/providers/google";
+import CredentialsProvider from "next-auth/providers/credentials";
+import bcrypt from "bcryptjs";
 
 // we can also declare it inside next-auth.d.ts
 declare module "next-auth" {
@@ -27,22 +29,70 @@ declare module "next-auth/jwt" {
 
 export const authOptions: AuthOptions = {
     adapter: PrismaAdapter(prisma),
+    session: {
+        strategy: "jwt", // enable JWT callbacks for both google provider and credentials provider
+    },
     providers: [
         GoogleProvider({
             clientId: process.env.GOOGLE_CLIENT_ID || "",
-            clientSecret: process.env.GOOGLE_CLIENT_SECRET || ""
+            clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
+            allowDangerousEmailAccountLinking: true,
+        }),
+        CredentialsProvider({
+            name: "Credentials",
+            credentials: {
+                email: { label: "Email", type: "text", placeholder: "jsmith" },
+                password: { label: "Password", type: "password" }
+            },
+            async authorize(credentials) {
+                if (!credentials?.email || !credentials?.password) {
+                    return null;
+                }
+
+                const user = await prisma.user.findUnique({
+                    where: { email: credentials.email }
+                });
+
+                if (!user || !user.password) {
+                    return null;
+                }
+
+                const isValid = await bcrypt.compare(
+                    credentials.password,
+                    user.password
+                );
+
+                if (!isValid) return null;
+
+                return user;
+            }
         })
     ],
-    session: {
-        strategy: "database"
-    },
     callbacks: {
-        async session({ session, user }) {
-            if (session.user) {
-                session.user.id = user.id;
+        async jwt({ token, user, account, profile }) {
+            // 'user' and 'profile' are only defined on the first sign-in
+            if (user) {
+                token.id = user.id;
+            }
+
+            // If this is a Google sign-in, grab the image from the Google profile
+            if (account?.provider === "google" && profile) {
+                token.name = profile.name;
+                // Google uses 'picture', NextAuth uses 'image'
+                token.image = (profile as any).picture;
+            }
+
+            return token;
+        },
+
+        async session({ session, token }) {
+            if (session.user && token.id) {
+                session.user.id = token.id as string;
+                session.user.name = token.name;
+                session.user.image = token.image as string;
             }
             return session;
-        }
+        },
     },
     secret: process.env.NEXTAUTH_SECRET,
 }
